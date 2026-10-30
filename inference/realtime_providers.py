@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlencode
 
+import msgpack
 import websockets
 
 
@@ -973,6 +974,44 @@ async def _nari(config, key, stream: Stream) -> None:
         )
 
 
+async def _fish(config, key, stream: Stream) -> None:
+    headers = {"Authorization": f"Bearer {key}", "model": config.model}
+    async with websockets.connect(config.connection["endpoint"], additional_headers=headers) as ws:
+        # Every message is one MessagePack map in a binary frame.
+        def send(message):
+            return ws.send(msgpack.packb(message))
+
+        audio_format = {"format": "pcm_s16le", "sample_rate": stream.rate, "channels": 1}
+        await send({"type": "config", "audio": audio_format, **config.request})
+        while (event := msgpack.unpackb(await ws.recv()))["type"] != "session_started":
+            if event["type"] == "error":
+                raise RuntimeError(f"Fish {event.get('error_type')}: {event.get('message')}")
+
+        def handle(message):
+            data = msgpack.unpackb(message)
+            kind = data.get("type")
+            if kind == "draft":  # the whole open turn so far
+                stream.partial(data.get("text") or "")
+            elif kind == "committed":
+                stream.final(data.get("text") or "")
+            elif kind == "error" and not data.get("recoverable"):
+                raise RuntimeError(f"Fish {data.get('error_type')}: {data.get('message')}")
+            elif kind == "session_done":
+                return False
+            return None
+
+        # Manual turn detection: `finalize` commits the turn; `audio_done` commits anything
+        # still open and ends the session.
+        await drive(
+            ws,
+            stream,
+            audio=lambda pcm: send({"type": "audio", "data": pcm}),
+            handle=handle,
+            endpoint=lambda: send({"type": "finalize"}),
+            close=lambda: send({"type": "audio_done"}),
+        )
+
+
 ADAPTERS: dict[str, Callable[..., Awaitable[None]]] = {
     "deepgram_realtime": _deepgram,
     "elevenlabs_realtime": _elevenlabs,
@@ -993,4 +1032,5 @@ ADAPTERS: dict[str, Callable[..., Awaitable[None]]] = {
     "speechmatics_realtime": _speechmatics,
     "azure_speech_realtime": _azure_speech,
     "nari_realtime": _nari,
+    "fish_realtime": _fish,
 }

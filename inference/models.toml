@@ -679,3 +679,41 @@ sample_rate_hz = 16000
 
 [models."nari-qwen3-asr-fast-realtime".request]
 language = "en"
+
+# Fish Audio: the model is chosen by the `model` header; text without speaker markers or event
+# tags. Its real-time model, transcribe-stream-1, is a preview.
+[models."fish-transcribe-1-pro"]
+provider = "fish"
+adapter = "fish_file"
+model = "transcribe-1-pro"
+api_key_env = "FISH_AUDIO_API_KEY"
+cache_generation = "offline-2026-10-27-a"
+
+[models."fish-transcribe-1-pro".connection]
+endpoint = "https://api.fish.audio/v1/asr"
+
+[models."fish-transcribe-1-pro".request]
+language = "en"
+ignore_timestamps = true
+diarize = false
+tag_audio_events = false
+
+# Realtime WebSocket, manual turn detection: the endpoint request is `finalize`.
+[models."fish-transcribe-stream-1-realtime"]
+provider = "fish"
+adapter = "fish_realtime"
+model = "transcribe-stream-1"
+api_key_env = "FISH_AUDIO_API_KEY"
+cache_generation = "realtime-2026-10-27-a"
+
+[models."fish-transcribe-stream-1-realtime".connection]
+endpoint = "wss://api.fish.audio/v1/asr/realtime"
+sample_rate_hz = 16000
+
+[models."fish-transcribe-stream-1-realtime".request.turn_detection]
+mode = "manual"
+
+[models."fish-transcribe-stream-1-realtime".request.results]
+drafts = true
+diarize = false
+ignore_timestamps = true

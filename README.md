@@ -1,7 +1,7 @@
 # Real-Time Speech Recognition on Accented English: inference code
 
 The code that produced every transcript in our benchmark of real-time speech recognition on
-accented English: 16 offline profiles (file APIs and two open models) and 22 real-time profiles
+accented English: 17 offline profiles (file APIs and two open models) and 23 real-time profiles
 (streaming APIs). Every model ID and request option is pinned in
 [`inference/models.toml`](inference/models.toml). Results and methodology are in the
 [report](https://getfluently.app/research/asr). The benchmark audio and transcripts, text
@@ -9,7 +9,7 @@ normalization and WER scoring are not part of this repository.
 
 ```text
 inference/
-├── models.toml            # all 38 profiles: model IDs, endpoints, request options
+├── models.toml            # all 40 profiles: model IDs, endpoints, request options
 ├── run.py                 # offline runner (file APIs)
 ├── providers.py           # offline adapters, one per API
 ├── run_transformers.py    # offline runner for the open models (Parakeet, Qwen3-ASR)
@@ -47,7 +47,7 @@ uv run --script inference/run.py \
   --workers 32 --output offline.jsonl --execute
 ```
 
-The 16 offline profiles:
+The 17 offline profiles:
 
 | Profile | Provider | Profile | Provider |
 |---|---|---|---|
@@ -59,6 +59,7 @@ The 16 offline profiles:
 | `gemini-3.5-transcribe` | Google Gemini | `gpt-transcribe` | OpenAI |
 | `universal-3-5-pro` | AssemblyAI | `voxtral-mini-2602` | Mistral |
 | `ink-whisper` | Cartesia | `pulse-pro` | Smallest AI |
+| `fish-transcribe-1-pro` | Fish Audio | | |
 
 - Every API gets each clip once, whole. The request options (language hint, verbatim or
   formatting switches, diarization off) are in `models.toml`; `providers.py` shows how each
@@ -150,6 +151,7 @@ Endpoint and close messages per profile (see `realtime_providers.py`):
 | `azure-stt-realtime` | `PushAudioInputStream.commit()` (Speech SDK, `setfeature=forcecommit`) | close the push stream |
 | `gpt-realtime-whisper` | `input_audio_buffer.commit` (no server VAD) | close socket |
 | `nari-qwen3-asr-realtime`, `nari-qwen3-asr-fast-realtime` | `input_audio_buffer.commit` (no turn detection) | close socket |
+| `fish-transcribe-stream-1-realtime` | `finalize` (manual turn detection) | `audio_done` (the server sends `session_done` and closes) |
 
 Concurrent sessions per profile in our run (all 15 profiles streamed at once from one 16-vCPU
 cloud machine in the US):
@@ -174,6 +176,10 @@ connections per account); the first 838 clips of `nari-qwen3-asr-fast-realtime` 
 sessions. The same three-profile control on that machine matched the first run within 0.12 WER
 points; median time to final was 3 and 6 ms higher, and 47 ms lower for
 `universal-3-5-pro-realtime`.
+
+`fish-transcribe-stream-1-realtime` (Fish Audio's real-time model, in preview) was streamed
+later from a fourth, 4-vCPU cloud machine in the US with 5 sessions, the Fish Audio account
+limit. No control run was made on that machine.
 
 ## Output
 

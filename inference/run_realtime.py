@@ -5,6 +5,7 @@
 #   "httpx==0.28.1",
 #   "google-auth[requests]==2.56.3",
 #   "google-cloud-speech==2.41.0",
+#   "msgpack==1.1.0",
 #   "python-dotenv==1.1.0",
 #   "websockets==15.0.1",
 # ]

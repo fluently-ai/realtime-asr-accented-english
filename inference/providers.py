@@ -95,6 +95,7 @@ def invoke_offline(
         "reson8_file": _reson8,
         "gemini_file": _gemini,
         "soniox_file": _soniox,
+        "fish_file": _fish,
     }
     if config.api_key_env and not credential:
         raise ProviderError(f"missing credential in {config.api_key_env}")
@@ -419,6 +420,18 @@ def _gemini(config, path, audio, key, timeout):
     return _json(response, config.provider)
 
 
+def _fish(config, path, audio, key, timeout):
+    # The model is chosen by the `model` header; a body field would be ignored.
+    with _client(timeout) as client:
+        response = client.post(
+            config.connection["endpoint"],
+            headers={"Authorization": f"Bearer {key}", "model": config.model},
+            files={"audio": (path.name, audio, _mime(path))},
+            data={name: _form(value) for name, value in config.request.items()},
+        )
+    return _json(response, config.provider)
+
+
 def _soniox(config, path, audio, key, timeout):
     base = config.connection["api_base"].rstrip("/")
     headers = {"Authorization": f"Bearer {key}"}
@@ -494,6 +507,7 @@ def _extract_text(adapter: str, raw: dict[str, Any]) -> str:
             "xai_file",
             "reson8_file",
             "soniox_file",
+            "fish_file",
         }
         or supports_single(adapter)
         or supports_batch(adapter)
