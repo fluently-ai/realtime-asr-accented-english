@@ -1,7 +1,7 @@
 # Real-Time Speech Recognition on Accented English: inference code
 
 The code that produced every transcript in our benchmark of real-time speech recognition on
-accented English: 17 offline profiles (file APIs and two open models) and 23 real-time profiles
+accented English: 18 offline profiles (file APIs and two open models) and 24 real-time profiles
 (streaming APIs). Every model ID and request option is pinned in
 [`inference/models.toml`](inference/models.toml). Results and methodology are in the
 [report](https://getfluently.app/research/asr). The benchmark audio and transcripts, text
@@ -9,7 +9,7 @@ normalization and WER scoring are not part of this repository.
 
 ```text
 inference/
-├── models.toml            # all 40 profiles: model IDs, endpoints, request options
+├── models.toml            # all 42 profiles: model IDs, endpoints, request options
 ├── run.py                 # offline runner (file APIs)
 ├── providers.py           # offline adapters, one per API
 ├── run_transformers.py    # offline runner for the open models (Parakeet, Qwen3-ASR)
@@ -47,7 +47,7 @@ uv run --script inference/run.py \
   --workers 32 --output offline.jsonl --execute
 ```
 
-The 17 offline profiles:
+The 18 offline profiles:
 
 | Profile | Provider | Profile | Provider |
 |---|---|---|---|
@@ -59,7 +59,7 @@ The 17 offline profiles:
 | `gemini-3.5-transcribe` | Google Gemini | `gpt-transcribe` | OpenAI |
 | `universal-3-5-pro` | AssemblyAI | `voxtral-mini-2602` | Mistral |
 | `ink-whisper` | Cartesia | `pulse-pro` | Smallest AI |
-| `fish-transcribe-1-pro` | Fish Audio | | |
+| `fish-transcribe-1-pro` | Fish Audio | `stt-async-v6` | Soniox |
 
 - Every API gets each clip once, whole. The request options (language hint, verbatim or
   formatting switches, diarization off) are in `models.toml`; `providers.py` shows how each
@@ -135,7 +135,7 @@ Endpoint and close messages per profile (see `realtime_providers.py`):
 | `gpt-live-transcribe` | `input_audio_buffer.commit` (no server VAD) | close socket |
 | `grok-voice-transcribe-2.0-realtime` | `finalize` | `audio.done` |
 | `universal-3-5-pro-realtime` | `ForceEndpoint` | `Terminate` |
-| `stt-rt-v5` | `finalize` | empty frame |
+| `stt-rt-v5`, `stt-rt-v6` | `finalize` | empty frame |
 | `ink-2-realtime` | `finalize` | `close` |
 | `pulse-realtime` | `finalize` | `close_stream` |
 | `resonant-1-realtime` | `flush_request` | close socket |
@@ -180,6 +180,13 @@ points; median time to final was 3 and 6 ms higher, and 47 ms lower for
 `fish-transcribe-stream-1-realtime` (Fish Audio's real-time model, in preview) was streamed
 later from a fourth, 4-vCPU cloud machine in the US with 5 sessions, the Fish Audio account
 limit. No control run was made on that machine.
+
+Soniox's v6 models (`stt-async-v6`, `stt-rt-v6`) were run on November 9, 2026 from a fifth,
+4-vCPU cloud machine in the western US: `stt-rt-v6` with 20 sessions, and `stt-async-v6` with 16
+workers paced to 90 requests per minute (the account answers HTTP 429 above about 100). A control
+rerun of `stt-rt-v5` on the first 300 clips from that machine had a median time to final of 106 ms
+(p95 157 ms), against 57 ms (p95 105 ms) for the same clips in its first run: most of the latency
+difference between the two Soniox profiles comes from the host's network path.
 
 ## Output
 

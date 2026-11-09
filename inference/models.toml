@@ -255,6 +255,24 @@ language_hints = ["en"]
 language_hints_strict = true
 enable_speaker_diarization = false
 
+[models."stt-async-v6"]
+provider = "soniox"
+adapter = "soniox_file"
+model = "stt-async-v6"
+api_key_env = "SONIOX_API_KEY"
+cache_generation = "offline-2026-11-09-a"
+
+[models."stt-async-v6".connection]
+api_base = "https://api.soniox.com"
+poll_interval_s = 1.0
+# The account returns HTTP 429 above about 100 new transcriptions per minute.
+requests_per_minute = 90
+
+[models."stt-async-v6".request]
+language_hints = ["en"]
+language_hints_strict = true
+enable_speaker_diarization = false
+
 [models."voxtral-mini-2602"]
 provider = "mistral"
 adapter = "openai_file"
@@ -383,6 +401,26 @@ endpoint = "wss://stt-rt.soniox.com/transcribe-websocket"
 sample_rate_hz = 16000
 
 [models."stt-rt-v5".request]
+audio_format = "pcm_s16le"
+sample_rate = 16000
+num_channels = 1
+language_hints = ["en"]
+language_hints_strict = true
+enable_speaker_diarization = false
+enable_endpoint_detection = false
+
+[models."stt-rt-v6"]
+provider = "soniox"
+adapter = "soniox_realtime"
+model = "stt-rt-v6"
+api_key_env = "SONIOX_API_KEY"
+cache_generation = "realtime-2026-11-09"
+
+[models."stt-rt-v6".connection]
+endpoint = "wss://stt-rt.soniox.com/transcribe-websocket"
+sample_rate_hz = 16000
+
+[models."stt-rt-v6".request]
 audio_format = "pcm_s16le"
 sample_rate = 16000
 num_channels = 1
