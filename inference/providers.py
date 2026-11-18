@@ -380,7 +380,7 @@ def _meta(config, path, audio, key, timeout):
 
 
 def _reson8(config, _path, audio, key, timeout):
-    # The API has no model parameter; requests run on Reson8's current pipeline.
+    # The API runs resonant-1 unless the `model` query parameter names another model.
     with _client(timeout) as client:
         response = client.post(
             config.connection["endpoint"],

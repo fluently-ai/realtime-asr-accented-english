@@ -1,7 +1,7 @@
 # Real-Time Speech Recognition on Accented English: inference code
 
 The code that produced every transcript in our benchmark of real-time speech recognition on
-accented English: 18 offline profiles (file APIs and two open models) and 24 real-time profiles
+accented English: 20 offline profiles (file APIs and three open models) and 25 real-time profiles
 (streaming APIs). Every model ID and request option is pinned in
 [`inference/models.toml`](inference/models.toml). Results and methodology are in the
 [report](https://getfluently.app/research/asr). The benchmark audio and transcripts, text
@@ -9,10 +9,11 @@ normalization and WER scoring are not part of this repository.
 
 ```text
 inference/
-├── models.toml            # all 42 profiles: model IDs, endpoints, request options
+├── models.toml            # all 45 profiles: model IDs, endpoints, request options
 ├── run.py                 # offline runner (file APIs)
 ├── providers.py           # offline adapters, one per API
 ├── run_transformers.py    # offline runner for the open models (Parakeet, Qwen3-ASR)
+├── run_transformers_t523.py # the same runner on Transformers 5.23.0, for Rumble-2-Flash
 ├── local_models.py        # Transformers runtimes for those models
 ├── speech_end.py          # adds the Silero VAD end of speech that real-time runs need
 ├── run_realtime.py        # real-time runner: paced streaming, endpointing, timing
@@ -47,7 +48,7 @@ uv run --script inference/run.py \
   --workers 32 --output offline.jsonl --execute
 ```
 
-The 18 offline profiles:
+The 20 offline profiles:
 
 | Profile | Provider | Profile | Provider |
 |---|---|---|---|
@@ -60,14 +61,18 @@ The 18 offline profiles:
 | `universal-3-5-pro` | AssemblyAI | `voxtral-mini-2602` | Mistral |
 | `ink-whisper` | Cartesia | `pulse-pro` | Smallest AI |
 | `fish-transcribe-1-pro` | Fish Audio | `stt-async-v6` | Soniox |
+| `rumble-2` | Reson8 | `rumble-2-flash` | Reson8 (open model) |
 
 - Every API gets each clip once, whole. The request options (language hint, verbatim or
   formatting switches, diarization off) are in `models.toml`; `providers.py` shows how each
   request is built (raw file upload, multipart, or WAV conversion with `ffmpeg` where an API
   requires a format or sample rate). Two profiles get resampled audio because their providers
   ask for it: `pulse-pro` 16 kHz mono and `muse-voice-transcribe-1.0` 24 kHz mono.
-- The two open models run locally with greedy decoding:
+- The three open models run locally with greedy decoding:
   `uv run --script inference/run_transformers.py ... --model parakeet-tdt-0.6b-v3`.
+  Rumble-2-Flash needs Transformers 5.21 or later to force the language (5.14 puts it in the
+  system prompt, which this checkpoint ignores), so it ran with `run_transformers_t523.py`, the same
+  runner pinned to Transformers 5.23.0.
 - Requests that fail with a timeout, a transport error, or HTTP 408, 409, 425, 429 or 5xx are
   retried with backoff; each request is attempted up to `--retries` times (default 3). Profiles
   with a provider rate limit carry `requests_per_minute` in `models.toml`, and the runner paces
@@ -138,7 +143,7 @@ Endpoint and close messages per profile (see `realtime_providers.py`):
 | `stt-rt-v5`, `stt-rt-v6` | `finalize` | empty frame |
 | `ink-2-realtime` | `finalize` | `close` |
 | `pulse-realtime` | `finalize` | `close_stream` |
-| `resonant-1-realtime` | `flush_request` | close socket |
+| `resonant-1-realtime`, `rumble-2-realtime` | `flush_request` | close socket |
 | `voxtral-mini-transcribe-realtime-2602` | `input_audio.flush` | `input_audio.end` |
 | `muse-voice-transcribe-1.0-realtime` | `endStream` (push-to-talk ends the turn and input) | server closes |
 | `gemini-3.5-transcribe-live` | `audioStreamEnd` | close socket |
@@ -187,6 +192,14 @@ workers paced to 90 requests per minute (the account answers HTTP 429 above abou
 rerun of `stt-rt-v5` on the first 300 clips from that machine had a median time to final of 106 ms
 (p95 157 ms), against 57 ms (p95 105 ms) for the same clips in its first run: most of the latency
 difference between the two Soniox profiles comes from the host's network path.
+
+Reson8's Rumble-2 (`rumble-2`, `rumble-2-realtime`) was run on November 18, 2026 from a sixth,
+4-vCPU cloud machine in the western US: the real-time profile with 18 sessions and the file profile
+with 16 workers. Reson8's API picks the model with the `model` query parameter and runs
+`resonant-1` without it. A control rerun of `resonant-1-realtime` on the first 300 clips from that
+machine had a median time to final of 200 ms (p95 232 ms), against 247 ms (p95 288 ms) for the same
+clips in its first run. Reson8's open Rumble-2-Flash (`rumble-2-flash`, revision `92ec914`) ran the
+same day on one NVIDIA L4 GPU.
 
 ## Output
 
