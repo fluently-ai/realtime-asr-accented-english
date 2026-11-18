@@ -178,6 +178,23 @@ language = "English"
 max_new_tokens = 256
 do_sample = false
 
+[models."rumble-2-flash"]
+provider = "reson8"
+adapter = "qwen_transformers"
+model = "Reson8/Rumble-2-Flash"
+cache_generation = "offline-2026-11-18-a"
+
+# The model card's defaults: digits, no fillers, verbatim repetitions. Forcing the language needs
+# transformers 5.21 or later: 5.14 puts it in the system prompt, which this checkpoint ignores.
+[models."rumble-2-flash".request]
+revision = "92ec9141fb1178c5e77fd0020fe86a33c355060b"
+device = "auto"
+dtype = "bfloat16"
+sampling_rate = 16000
+language = "English"
+max_new_tokens = 512
+do_sample = false
+
 [models."grok-voice-transcribe-2.0"]
 provider = "xai"
 adapter = "xai_file"

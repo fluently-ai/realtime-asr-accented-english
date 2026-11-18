@@ -74,8 +74,12 @@ def _qwen_transformers(config: Any, path: Path) -> dict[str, Any]:
         if loaded is None:
             device = _device(torch, config.request["device"])
             dtype = getattr(torch, config.request["dtype"])
-            processor = AutoProcessor.from_pretrained(config.model)
-            model = AutoModelForMultimodalLM.from_pretrained(config.model, dtype=dtype)
+            # A pinned revision keeps a profile on one checkpoint; without it the hub's latest is used.
+            revision = config.request.get("revision")
+            processor = AutoProcessor.from_pretrained(config.model, revision=revision)
+            model = AutoModelForMultimodalLM.from_pretrained(
+                config.model, dtype=dtype, revision=revision
+            )
             model = model.to(device).eval()
             loaded = (processor, model, device)
             _MODELS[config.name] = loaded
