@@ -195,6 +195,23 @@ language = "English"
 max_new_tokens = 512
 do_sample = false
 
+# Reson8's API selects the model with a query parameter; without it the API runs resonant-1.
+[models."rumble-2"]
+provider = "reson8"
+adapter = "reson8_file"
+model = "rumble-2"
+api_key_env = "RESON8_API_KEY"
+cache_generation = "offline-2026-11-18-b"
+
+[models."rumble-2".connection]
+endpoint = "https://api.reson8.dev/v1/speech-to-text/prerecorded"
+
+[models."rumble-2".request]
+model = "rumble-2"
+language = "en"
+filler_mode = "verbatim"
+diarize = false
+
 [models."grok-voice-transcribe-2.0"]
 provider = "xai"
 adapter = "xai_file"
@@ -483,6 +500,27 @@ itn_normalize = false
 diarize = false
 
 # Reson8 has no model parameter and no punctuation switch; the label records what was current.
+[models."rumble-2-realtime"]
+provider = "reson8"
+adapter = "reson8_realtime"
+model = "rumble-2"
+api_key_env = "RESON8_API_KEY"
+cache_generation = "realtime-2026-11-18"
+
+[models."rumble-2-realtime".connection]
+endpoint = "wss://api.reson8.dev/v1/speech-to-text/realtime"
+sample_rate_hz = 16000
+
+[models."rumble-2-realtime".request]
+model = "rumble-2"
+encoding = "pcm_s16le"
+sample_rate = 16000
+channels = 1
+language = "en"
+filler_mode = "verbatim"
+include_interim = true
+diarize = false
+
 [models."resonant-1-realtime"]
 provider = "reson8"
 adapter = "reson8_realtime"
