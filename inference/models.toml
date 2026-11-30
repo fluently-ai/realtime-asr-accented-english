@@ -212,6 +212,24 @@ language = "en"
 filler_mode = "verbatim"
 diarize = false
 
+# Oruk's profile as sent (huggingface.co/oruk/oruk-fourier-2b, examples/fluently/fourier.toml at
+# 39c7996). Weights are CC BY-NC 4.0. The model's generation_config sets beam search (3 beams),
+# no_repeat_ngram_size 8 and bad_words_ids; the adapter leaves those as shipped.
+[models."oruk-fourier-2b"]
+provider = "oruk"
+adapter = "qwen_transformers"
+model = "oruk/oruk-fourier-2b"
+cache_generation = "fourier-8c2a887-english"
+
+[models."oruk-fourier-2b".request]
+revision = "8c2a8871f1304aa2f634da4fb95e24438c4945b9"
+device = "auto"
+dtype = "bfloat16"
+sampling_rate = 16000
+language = "English"
+max_new_tokens = 512
+do_sample = false
+
 [models."grok-voice-transcribe-2.0"]
 provider = "xai"
 adapter = "xai_file"
