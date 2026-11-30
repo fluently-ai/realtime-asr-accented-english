@@ -1,7 +1,7 @@
 # Real-Time Speech Recognition on Accented English: inference code
 
 The code that produced every transcript in our benchmark of real-time speech recognition on
-accented English: 20 offline profiles (file APIs and three open models) and 25 real-time profiles
+accented English: 21 offline profiles (file APIs and four open models) and 25 real-time profiles
 (streaming APIs). Every model ID and request option is pinned in
 [`inference/models.toml`](inference/models.toml). Results and methodology are in the
 [report](https://getfluently.app/research/asr). The benchmark audio and transcripts, text
@@ -9,11 +9,11 @@ normalization and WER scoring are not part of this repository.
 
 ```text
 inference/
-├── models.toml            # all 45 profiles: model IDs, endpoints, request options
+├── models.toml            # all 46 profiles: model IDs, endpoints, request options
 ├── run.py                 # offline runner (file APIs)
 ├── providers.py           # offline adapters, one per API
 ├── run_transformers.py    # offline runner for the open models (Parakeet, Qwen3-ASR)
-├── run_transformers_t523.py # the same runner on Transformers 5.23.0, for Rumble-2-Flash
+├── run_transformers_t523.py # the same runner on Transformers 5.23.0, for Rumble-2-Flash and Fourier 2B
 ├── local_models.py        # Transformers runtimes for those models
 ├── speech_end.py          # adds the Silero VAD end of speech that real-time runs need
 ├── run_realtime.py        # real-time runner: paced streaming, endpointing, timing
@@ -48,7 +48,7 @@ uv run --script inference/run.py \
   --workers 32 --output offline.jsonl --execute
 ```
 
-The 20 offline profiles:
+The 21 offline profiles:
 
 | Profile | Provider | Profile | Provider |
 |---|---|---|---|
@@ -62,17 +62,21 @@ The 20 offline profiles:
 | `ink-whisper` | Cartesia | `pulse-pro` | Smallest AI |
 | `fish-transcribe-1-pro` | Fish Audio | `stt-async-v6` | Soniox |
 | `rumble-2` | Reson8 | `rumble-2-flash` | Reson8 (open model) |
+| `oruk-fourier-2b` | Oruk (open model) | | |
 
 - Every API gets each clip once, whole. The request options (language hint, verbatim or
   formatting switches, diarization off) are in `models.toml`; `providers.py` shows how each
   request is built (raw file upload, multipart, or WAV conversion with `ffmpeg` where an API
   requires a format or sample rate). Two profiles get resampled audio because their providers
   ask for it: `pulse-pro` 16 kHz mono and `muse-voice-transcribe-1.0` 24 kHz mono.
-- The three open models run locally with greedy decoding:
+- The four open models run locally:
   `uv run --script inference/run_transformers.py ... --model parakeet-tdt-0.6b-v3`.
   Rumble-2-Flash needs Transformers 5.21 or later to force the language (5.14 puts it in the
   system prompt, which this checkpoint ignores), so it ran with `run_transformers_t523.py`, the same
-  runner pinned to Transformers 5.23.0.
+  runner pinned to Transformers 5.23.0. Parakeet, Qwen3-ASR and Rumble-2-Flash decode greedily. Oruk's
+  Fourier 2B (`oruk-fourier-2b`) keeps the decoding its `generation_config.json` ships with:
+  beam search with 3 beams, `no_repeat_ngram_size` 8 and a list of banned tokens. Its profile is
+  the one Oruk provided, at a pinned revision; it also runs with `run_transformers_t523.py`.
 - Requests that fail with a timeout, a transport error, or HTTP 408, 409, 425, 429 or 5xx are
   retried with backoff; each request is attempted up to `--retries` times (default 3). Profiles
   with a provider rate limit carry `requests_per_minute` in `models.toml`, and the runner paces
@@ -200,6 +204,10 @@ with 16 workers. Reson8's API picks the model with the `model` query parameter a
 machine had a median time to final of 200 ms (p95 232 ms), against 247 ms (p95 288 ms) for the same
 clips in its first run. Reson8's open Rumble-2-Flash (`rumble-2-flash`, revision `92ec914`) ran the
 same day on one NVIDIA L4 GPU.
+
+Oruk's Fourier 2B (`oruk-fourier-2b`, revision `8c2a887`, CC BY-NC 4.0 weights) ran on November 29,
+2026 on one NVIDIA L4 GPU. The weights were downloaded first and the machine then had no outbound
+network access while it transcribed, so no audio left it.
 
 ## Output
 
