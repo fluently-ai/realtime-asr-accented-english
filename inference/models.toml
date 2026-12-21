@@ -93,6 +93,26 @@ endpoint = "https://api.openai.com/v1/audio/transcriptions"
 language = "en"
 input_format = "wav_pcm_s16le"
 
+# GPT-6.3 Astra, an audio-understanding model, asked for a transcript through the Responses API.
+# The prompt was picked among four on EdAcc validation clips (825 clips, 51 speakers), never on
+# this benchmark, and then frozen.
+[models."gpt-6.3-astra-xhigh"]
+provider = "openai"
+adapter = "openai_responses_audio"
+model = "gpt-6.3-astra"
+api_key_env = "OPENAI_API_KEY"
+cache_generation = "offline-2026-12-21"
+
+[models."gpt-6.3-astra-xhigh".connection]
+endpoint = "https://api.openai.com/v1/responses"
+
+[models."gpt-6.3-astra-xhigh".request]
+prompt = "The speaker speaks English with an accent and may make grammar mistakes. Transcribe the speech in this audio word for word, exactly as spoken. Keep every repetition, false start, filler and grammar mistake. Do not correct, complete, paraphrase or translate anything. Output only the transcript, with no comments. If there is no speech, output nothing."
+max_output_tokens = 32000
+
+[models."gpt-6.3-astra-xhigh".request.reasoning]
+effort = "xhigh"
+
 [models.chirp_3]
 provider = "google"
 adapter = "google_chirp3"
