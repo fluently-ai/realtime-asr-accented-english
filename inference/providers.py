@@ -96,6 +96,7 @@ def invoke_offline(
         "gemini_file": _gemini,
         "soniox_file": _soniox,
         "fish_file": _fish,
+        "openai_responses_audio": _openai_responses_audio,
     }
     if config.api_key_env and not credential:
         raise ProviderError(f"missing credential in {config.api_key_env}")
@@ -273,6 +274,40 @@ def _openai(config, path, audio, key, timeout):
             files={"file": (f"{path.stem}.wav", wav, "audio/wav")},
         )
     return _json(response, config.provider)
+
+
+def _openai_responses_audio(config, path, audio, key, timeout):
+    # An audio-understanding model asked for a transcript through the Responses API: the clip
+    # goes inline as lossless WAV at its own sample rate with the profile's text prompt, and
+    # store=false keeps the response out of OpenAI's application state.
+    request = dict(config.request)
+    prompt = request.pop("prompt")
+    wav = base64.b64encode(_wav_bytes(path, audio)).decode("ascii")
+    payload = {
+        "model": config.model,
+        "store": False,
+        "input": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "input_audio", "audio_url": f"data:audio/wav;base64,{wav}"},
+                    {"type": "input_text", "text": prompt},
+                ],
+            }
+        ],
+        **request,
+    }
+    with _client(timeout) as client:
+        response = client.post(
+            config.connection["endpoint"],
+            headers={"Authorization": f"Bearer {key}"},
+            json=payload,
+        )
+    raw = _json(response, config.provider)
+    if raw.get("status") != "completed":
+        reason = _nested(raw, "incomplete_details", "reason") or raw.get("status")
+        raise ProviderError(f"{config.provider} response not completed ({reason})")
+    return raw
 
 
 def _google(config, _path, audio, _key, timeout):
@@ -524,6 +559,14 @@ def _extract_text(adapter: str, raw: dict[str, Any]) -> str:
         text = " ".join(item for item in transcripts if isinstance(item, str))
     elif adapter == "smallest_file":
         text = raw.get("transcription")
+    elif adapter == "openai_responses_audio":
+        text = "".join(
+            part.get("text", "")
+            for item in raw.get("output", [])
+            if isinstance(item, dict) and item.get("type") == "message"
+            for part in item.get("content", [])
+            if isinstance(part, dict) and part.get("type") == "output_text"
+        )
     elif adapter == "meta_file":
         text = raw.get("transcript")
     elif adapter == "gemini_file":
